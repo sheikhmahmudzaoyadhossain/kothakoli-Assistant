@@ -17,10 +17,13 @@ export async function POST(req: Request) {
 
     if (!apiKey) {
       try {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+        const supabaseUrl =
+          rawUrl && rawUrl.startsWith("http") ? rawUrl : "";
         const serviceKey =
-          process.env.SUPABASE_SERVICE_ROLE_KEY ||
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+          process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+          "";
         if (supabaseUrl && serviceKey) {
           const sb = createClient(supabaseUrl, serviceKey);
           const { data } = await sb
