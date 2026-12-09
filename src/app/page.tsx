@@ -400,13 +400,15 @@ export default function HomePage() {
         )}
       </main>
 
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        lang={lang}
-        settings={settings}
-        onSaveSettings={handleSaveSettings}
-      />
+      {settingsOpen && (
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          lang={lang}
+          settings={settings}
+          onSaveSettings={handleSaveSettings}
+        />
+      )}
     </div>
   );
 }
