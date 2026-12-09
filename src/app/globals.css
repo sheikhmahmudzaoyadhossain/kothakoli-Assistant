@@ -1,26 +1,52 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas-bg: #FAF7F2;
+  --canvas-surface: #FFFFFF;
+  --canvas-elevated: #F3EDE2;
+  --canvas-border: #E5DCCB;
+  --ink-primary: #1E1B18;
+  --ink-secondary: #5C544B;
+  --gold-accent: #A67C37;
+  --gold-soft: #F4EBD9;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+.dark {
+  --canvas-bg: #121110;
+  --canvas-surface: #1A1816;
+  --canvas-elevated: #23201C;
+  --canvas-border: #332E27;
+  --ink-primary: #F5F0E8;
+  --ink-secondary: #B2A99C;
+  --gold-accent: #D4AF37;
+  --gold-soft: #2A2418;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--canvas-bg);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), var(--font-bengali), system-ui, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-serif-gallery {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+/* Subtle luxury scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(166, 124, 55, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(166, 124, 55, 0.6);
 }
