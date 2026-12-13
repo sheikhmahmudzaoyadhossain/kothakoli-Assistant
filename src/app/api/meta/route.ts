@@ -4,6 +4,8 @@ import { decryptSecret } from "@/lib/crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import type { SyncedProduct } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function POST(req: NextRequest) {
   const supabase = getSupabaseAdminClient();
   const body = (await req.json()) as {

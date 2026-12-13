@@ -3,6 +3,8 @@ import { generateProductAuditFix } from "@/lib/ai";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import type { SyncedProduct } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const supabase = getSupabaseAdminClient();
   const { data, error } = await supabase

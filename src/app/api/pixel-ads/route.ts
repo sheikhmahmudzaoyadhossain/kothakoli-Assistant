@@ -3,6 +3,8 @@ import { generateAdCampaignPlan } from "@/lib/ai";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 import type { SyncedProduct } from "@/lib/types";
 
+export const dynamic = "force-dynamic";
+
 const STANDARD_EVENTS = [
   "PageView",
   "ViewContent",

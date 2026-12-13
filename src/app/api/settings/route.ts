@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { encryptSecret, maskSecret } from "@/lib/crypto";
 import { getSupabaseAdminClient } from "@/lib/supabase";
 
+export const dynamic = "force-dynamic";
+
 const SECRET_KEYS = new Set([
   "kothakoli_admin_password",
   "meta_access_token",

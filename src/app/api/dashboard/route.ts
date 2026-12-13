@@ -1,8 +1,23 @@
 import { NextResponse } from "next/server";
 import { maskSecret } from "@/lib/crypto";
-import { getSupabaseAdminClient } from "@/lib/supabase";
+import { getSupabaseAdminClient, isSupabaseConfigured } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.json({
+      setupRequired: true,
+      error: "Supabase environment variables are not configured.",
+      settings: [],
+      products: [],
+      landingPages: [],
+      socialPosts: [],
+      tasks: [],
+      logs: [],
+    });
+  }
+
   const supabase = getSupabaseAdminClient();
 
   try {
