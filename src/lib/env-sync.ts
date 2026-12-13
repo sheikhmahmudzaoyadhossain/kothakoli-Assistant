@@ -10,6 +10,7 @@ export const SETTING_TO_ENV_MAP: Record<string, string> = {
   meta_access_token: "META_GRAPH_ACCESS_TOKEN",
   meta_pixel_id: "META_PIXEL_ID",
   meta_ad_account_id: "META_AD_ACCOUNT_ID",
+  meta_app_id: "META_APP_ID",
   gemini_api_key: "GEMINI_API_KEY",
   cdp_endpoint: "ANTIGRAVITY_CDP_URL",
 };

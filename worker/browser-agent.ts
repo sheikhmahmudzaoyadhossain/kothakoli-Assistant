@@ -3,6 +3,7 @@ config({ path: ".env.local" });
 
 import { createClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type Page } from "playwright-core";
+import { encryptSecret } from "../src/lib/crypto";
 import { syncVaultToLocalEnv } from "../src/lib/env-sync";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -54,18 +55,65 @@ async function getOrCreatePage(browser: Browser): Promise<Page> {
   return pages[0] || (await context.newPage());
 }
 
-async function saveDiscoveredSetting(key: string, value: string, category: string) {
+async function saveDiscoveredSetting(
+  key: string,
+  value: string,
+  category: string,
+  isSecret = false
+) {
   if (!value) return;
+  const encSecret =
+    process.env.ENCRYPTION_SECRET || "kothakoli-assistant-vault-2026-secure-key";
+  const storedValue = isSecret ? await encryptSecret(value, encSecret) : value;
   await supabase.from("system_settings").upsert(
     {
       key,
-      value,
+      value: storedValue,
       category,
-      is_secret: false,
+      is_secret: isSecret,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "key" }
   );
+}
+
+function extractMetaFromText(
+  url: string,
+  html: string,
+  discovered: Record<string, string>
+) {
+  if (!discovered.meta_pixel_id) {
+    const px =
+      url.match(/selected_data_sources=(\d{8,20})/)?.[1] ||
+      html.match(/(?:fbq\(\s*['"]init['"]\s*,\s*['"]|fbevents\.js\?id=)(\d{8,20})/i)?.[1] ||
+      html.match(/"pixel_id":"(\d{8,20})"/)?.[1];
+    if (px) discovered.meta_pixel_id = px;
+  }
+  if (!discovered.meta_page_id) {
+    const pg =
+      url.match(/asset_id=(\d{8,20})/)?.[1] ||
+      html.match(/"pageID":"(\d{8,20})"/)?.[1] ||
+      html.match(/"associated_page_id":"(\d{8,20})"/)?.[1] ||
+      html.match(/"page_id":"(\d{8,20})"/)?.[1];
+    if (pg) discovered.meta_page_id = pg;
+  }
+  if (!discovered.meta_ad_account_id) {
+    const act =
+      url.match(/act=(\d{6,20})/)?.[1] ||
+      html.match(/"adAccountID":"(\d{6,20})"/)?.[1] ||
+      html.match(/act_(\d{6,20})/)?.[1];
+    if (act) discovered.meta_ad_account_id = act;
+  }
+  if (!discovered.meta_app_id) {
+    const app =
+      url.match(/developers\.facebook\.com\/apps\/(\d{8,20})/)?.[1] ||
+      html.match(/"appID":"(\d{8,20})"/)?.[1];
+    if (app) discovered.meta_app_id = app;
+  }
+  if (!discovered.meta_access_token) {
+    const tok = html.match(/\b(EAA[a-zA-Z0-9]{40,})\b/)?.[1];
+    if (tok) discovered.meta_access_token = tok;
+  }
 }
 
 interface TaskRow {
@@ -178,59 +226,105 @@ async function executeTask(task: TaskRow): Promise<Record<string, unknown>> {
         const discovered: Record<string, string> = {};
         const manualSteps: string[] = [];
 
-        // 1. Check kothakoli.com.bd for Pixel ID
-        await page.goto(siteUrl, { waitUntil: "domcontentloaded", timeout: 30000 });
-        await humanDelay();
-        const siteHtml = await page.content();
-        const sitePixel = siteHtml.match(
-          /(?:fbq\(\s*['"]init['"]\s*,\s*['"]|fbevents\.js\?id=)(\d{8,20})/i
-        )?.[1];
-        if (sitePixel) discovered.meta_pixel_id = sitePixel;
-
-        // 2. Check Facebook Page / Business Suite for Page ID
-        await page.goto(`https://www.facebook.com/${pageName}`, {
-          waitUntil: "domcontentloaded",
-          timeout: 30000,
-        });
-        await humanDelay();
-        const fbHtml = await page.content();
-        const pageIdMatch =
-          fbHtml.match(/"pageID":"(\d{8,20})"/)?.[1] ||
-          fbHtml.match(/"associated_page_id":"(\d{8,20})"/)?.[1] ||
-          page.url().match(/asset_id=(\d{8,20})/)?.[1];
-        if (pageIdMatch) discovered.meta_page_id = pageIdMatch;
-
-        // 3. Check Ads Manager for Ad Account ID
-        await page.goto("https://adsmanager.facebook.com/adsmanager/", {
-          waitUntil: "domcontentloaded",
-          timeout: 30000,
-        });
-        await humanDelay();
-        const adsHtml = await page.content();
-        const actMatch =
-          page.url().match(/act=(\d{6,20})/)?.[1] ||
-          adsHtml.match(/"adAccountID":"(\d{6,20})"/)?.[1] ||
-          adsHtml.match(/act_(\d{6,20})/)?.[1];
-        if (actMatch) discovered.meta_ad_account_id = actMatch;
-
-        // 4. Fallback check Events Manager if Pixel not found on website
-        if (!discovered.meta_pixel_id) {
-          await page.goto("https://business.facebook.com/events_manager2", {
-            waitUntil: "domcontentloaded",
-            timeout: 30000,
-          });
-          await humanDelay();
-          const evHtml = await page.content();
-          const evPixel =
-            page.url().match(/selected_data_sources=(\d{8,20})/)?.[1] ||
-            evHtml.match(/"pixel_id":"(\d{8,20})"/)?.[1];
-          if (evPixel) discovered.meta_pixel_id = evPixel;
+        // 0. First scan all already-open tabs in the logged-in CDP browser
+        for (const ctx of browser.contexts()) {
+          for (const openPage of ctx.pages()) {
+            try {
+              const openUrl = openPage.url();
+              if (!openUrl.startsWith("http")) continue;
+              const openHtml = await openPage.content();
+              extractMetaFromText(openUrl, openHtml, discovered);
+              if (openUrl.includes("developers.facebook.com/tools/explorer") && !discovered.meta_access_token) {
+                const inputVal = await openPage
+                  .locator('input[value^="EAA"], textarea')
+                  .first()
+                  .inputValue()
+                  .catch(() => "");
+                if (inputVal.startsWith("EAA")) {
+                  discovered.meta_access_token = inputVal.trim();
+                }
+              }
+            } catch {
+              // Ignore closed or cross-origin frames
+            }
+          }
         }
 
-        // Persist discovered IDs to Supabase & local .env.local
+        // 1. Check kothakoli.com.bd for Pixel ID if still missing
+        if (!discovered.meta_pixel_id) {
+          try {
+            await page.goto(siteUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
+            await humanDelay();
+            extractMetaFromText(page.url(), await page.content(), discovered);
+          } catch {
+            // Continue discovery
+          }
+        }
+
+        // 2. Check Facebook Page & Business Suite for Page ID
+        if (!discovered.meta_page_id) {
+          for (const url of [
+            `https://www.facebook.com/${pageName}`,
+            "https://business.facebook.com/latest/home",
+          ]) {
+            if (discovered.meta_page_id) break;
+            try {
+              await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25000 });
+              await humanDelay();
+              extractMetaFromText(page.url(), await page.content(), discovered);
+            } catch {
+              // Continue discovery
+            }
+          }
+        }
+
+        // 3. Check Ads Manager for Ad Account ID
+        if (!discovered.meta_ad_account_id) {
+          try {
+            await page.goto("https://adsmanager.facebook.com/adsmanager/", {
+              waitUntil: "domcontentloaded",
+              timeout: 25000,
+            });
+            await humanDelay();
+            extractMetaFromText(page.url(), await page.content(), discovered);
+          } catch {
+            // Continue discovery
+          }
+        }
+
+        // 4. Fallback check Events Manager for Pixel ID
+        if (!discovered.meta_pixel_id) {
+          try {
+            await page.goto("https://business.facebook.com/events_manager2", {
+              waitUntil: "domcontentloaded",
+              timeout: 25000,
+            });
+            await humanDelay();
+            extractMetaFromText(page.url(), await page.content(), discovered);
+          } catch {
+            // Continue discovery
+          }
+        }
+
+        // 5. Check Graph API Explorer for App ID / Token if not yet found
+        if (!discovered.meta_access_token || !discovered.meta_app_id) {
+          try {
+            await page.goto("https://developers.facebook.com/tools/explorer/", {
+              waitUntil: "domcontentloaded",
+              timeout: 25000,
+            });
+            await humanDelay();
+            extractMetaFromText(page.url(), await page.content(), discovered);
+          } catch {
+            // Continue discovery
+          }
+        }
+
+        // Persist discovered IDs/tokens to Supabase & local .env.local
         const envUpdates: Array<{ key: string; value: string }> = [];
         for (const [k, v] of Object.entries(discovered)) {
-          await saveDiscoveredSetting(k, v, "meta");
+          const isSecret = k === "meta_access_token";
+          await saveDiscoveredSetting(k, v, "meta", isSecret);
           envUpdates.push({ key: k, value: v });
         }
         const envSync = await syncVaultToLocalEnv(envUpdates);
@@ -244,12 +338,25 @@ async function executeTask(task: TaskRow): Promise<Record<string, unknown>> {
         if (!discovered.meta_pixel_id) {
           manualSteps.push("Open Meta Events Manager to copy Pixel ID.");
         }
-        manualSteps.push(
-          "Generate a long-lived Meta Graph Access Token in Graph API Explorer (developers.facebook.com/tools/explorer) and paste it into Vault."
+        if (!discovered.meta_access_token) {
+          manualSteps.push(
+            "In developers.facebook.com/tools/explorer, click 'Generate Access Token' with pages_manage_posts, pages_read_engagement & ads_read, then paste it into Integrations & Vault."
+          );
+        }
+
+        const savedKeys = Object.keys(discovered);
+        await logActivity(
+          savedKeys.length > 0 ? "success" : "warning",
+          "meta_discovery",
+          `Auto-discovered [${savedKeys.join(", ") || "none"}]. ${envSync.message}`,
+          { savedKeys, manualSteps }
         );
 
         return {
-          discovered,
+          discovered: {
+            ...discovered,
+            meta_access_token: discovered.meta_access_token ? "EAA***(saved encrypted)" : "",
+          },
           envSync,
           manualSteps,
         };
