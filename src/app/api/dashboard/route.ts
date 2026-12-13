@@ -10,10 +10,8 @@ export async function GET() {
       setupRequired: true,
       error: "Supabase environment variables are not configured.",
       settings: [],
-      products: [],
       landingPages: [],
       socialPosts: [],
-      tasks: [],
       logs: [],
     });
   }
@@ -21,30 +19,21 @@ export async function GET() {
   const supabase = getSupabaseAdminClient();
 
   try {
-    const [settingsRes, productsRes, pagesRes, postsRes, tasksRes, logsRes] =
-      await Promise.all([
-        supabase.from("system_settings").select("*").order("category"),
-        supabase.from("synced_products").select("*").order("last_synced_at", { ascending: false }),
-        supabase.from("landing_pages").select("*").order("created_at", { ascending: false }),
-        supabase.from("social_posts").select("*").order("id", { ascending: false }),
-        supabase
-          .from("automation_tasks")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(50),
-        supabase
-          .from("activity_logs")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(80),
-      ]);
+    const [settingsRes, pagesRes, postsRes, logsRes] = await Promise.all([
+      supabase.from("system_settings").select("*").order("category"),
+      supabase.from("landing_pages").select("*").order("created_at", { ascending: false }),
+      supabase.from("social_posts").select("*").order("id", { ascending: false }),
+      supabase
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
 
     const missingTableError = [
       settingsRes.error,
-      productsRes.error,
       pagesRes.error,
       postsRes.error,
-      tasksRes.error,
       logsRes.error,
     ].find((e) => e && (e.code === "42P01" || e.message?.includes("Could not find the table")));
 
@@ -53,10 +42,8 @@ export async function GET() {
         setupRequired: true,
         error: missingTableError.message,
         settings: [],
-        products: [],
         landingPages: [],
         socialPosts: [],
-        tasks: [],
         logs: [],
       });
     }
@@ -70,10 +57,8 @@ export async function GET() {
     return NextResponse.json({
       setupRequired: false,
       settings: maskedSettings,
-      products: productsRes.data || [],
       landingPages: pagesRes.data || [],
       socialPosts: postsRes.data || [],
-      tasks: tasksRes.data || [],
       logs: logsRes.data || [],
     });
   } catch (err) {
@@ -82,10 +67,8 @@ export async function GET() {
         setupRequired: true,
         error: err instanceof Error ? err.message : "Failed to load dashboard state",
         settings: [],
-        products: [],
         landingPages: [],
         socialPosts: [],
-        tasks: [],
         logs: [],
       },
       { status: 500 }

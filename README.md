@@ -1,56 +1,15 @@
 # kothakoli-Assistant
 
-**kothakoli-Assistant** is a full-stack e-commerce, landing page, and Meta automation control center built for **Kothakoli** (`https://kothakoli.com.bd/`) — an in-house manufacturer of **Wall Frames, Wall Clocks, Banners, and Festoons**.
+**kothakoli-Assistant** is a cloud-native control panel for **Kothakoli** (`https://kothakoli.com.bd/`) running completely on **Supabase + GitHub + Cloudflare** (`@opennextjs/cloudflare`).
 
----
+## Features
+- **Landing Pages (`kothakoli.com.bd`):** Add/list landing page URLs in Supabase (`landing_pages`) and fetch their page title, SEO metadata, and detected Meta Pixel IDs.
+- **Facebook Page (`KothakoliArtbd`) Post & Ad Prep:** Generate Bangla/English Facebook posts, First Comment UTM links, and ad copy angles for any saved landing page URL, and publish directly via Meta Graph API.
+- **Meta Pixel & Fake Traffic Guard:** Verify `PageView`, `ViewContent`, `AddToCart`, `InitiateCheckout`, and `Purchase` on any landing page URL and configure Anti-Bot / Fake Traffic Guard rules in Supabase.
+- **Meta & API Settings:** Store `Meta Page ID`, `Ad Account ID`, `Pixel ID`, encrypted `Meta Graph Access Token`, and encrypted `Gemini API Key` in Supabase `system_settings`.
 
-## Architecture
-
-1. **Cloudflare Workers / Pages Dashboard (`src/*`)**
-   - Next.js App Router + TypeScript + Tailwind CSS + `@opennextjs/cloudflare`
-   - Executive **AutoMode** UI with Dark/Light theme, Bangla/English (`BN / EN`) toggle, and per-module `AUTO` / `MANUAL` autonomy controls.
-   - 100% Cloudflare Workers-compatible (uses Web Crypto API AES-GCM for Vault encryption and standard `fetch` for Gemini & Meta Graph APIs).
-2. **Supabase PostgreSQL (`supabase/schema.sql`)**
-   - 6 tables: `system_settings`, `synced_products`, `landing_pages`, `social_posts`, `automation_tasks`, `activity_logs`.
-3. **Antigravity Local Browser Bridge (`worker/browser-agent.ts`)**
-   - Standalone `playwright-core` worker connecting over Chrome DevTools Protocol (`http://localhost:9222`) to your already-authenticated Antigravity Chrome/Chromium session.
-
----
-
-## Setup & Running Locally
-
-### 1. Apply Supabase Schema
-Open the **Supabase SQL Editor** for project `dgszvegpqsugrjahxfij` and run `supabase/schema.sql` (idempotent).
-
-### 2. Start the Dashboard
-```bash
-npm install
-npm run dev
-```
-
-### 3. Start Antigravity Browser with CDP + Run Worker
-Launch Chrome/Chromium with remote debugging enabled on port `9222` (signed into `kothakoli.com.bd/admin` and `business.facebook.com`):
-```bash
-# Windows (Chrome / Chromium)
-chrome.exe --remote-debugging-port=9222
-```
-Then start the local worker:
-```bash
-npm run worker
-```
-
----
-
-## Cloudflare Deployment (`@opennextjs/cloudflare`)
-
+## Cloudflare Deployment
 ```bash
 npm run build:cf
 npm run deploy:cf
 ```
-
-Required Cloudflare Workers/Pages environment variables:
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `GEMINI_API_KEY`
-- `ENCRYPTION_SECRET`

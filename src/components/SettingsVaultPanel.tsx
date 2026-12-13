@@ -1,22 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { KeyRound, Save, CheckCircle2, Sparkles } from "lucide-react";
+import { KeyRound, Save, CheckCircle2 } from "lucide-react";
 import type { Language, SystemSetting } from "@/lib/types";
 import { getText } from "@/lib/i18n";
 
 const VAULT_FIELDS = [
   { key: "kothakoli_site_url", label: "Kothakoli Website URL", category: "website", secret: false },
-  { key: "kothakoli_admin_url", label: "Kothakoli Admin URL", category: "website", secret: false },
-  { key: "kothakoli_admin_email", label: "Website Admin Email", category: "website", secret: false },
-  { key: "kothakoli_admin_password", label: "Website Admin Password", category: "website", secret: true },
   { key: "meta_page_name", label: "Facebook Page Name", category: "meta", secret: false },
   { key: "meta_page_id", label: "Meta Page ID", category: "meta", secret: false },
-  { key: "meta_access_token", label: "Meta Graph Access Token", category: "meta", secret: true },
-  { key: "meta_pixel_id", label: "Meta Pixel ID", category: "meta", secret: false },
   { key: "meta_ad_account_id", label: "Meta Ad Account ID", category: "meta", secret: false },
+  { key: "meta_pixel_id", label: "Meta Pixel ID", category: "meta", secret: false },
+  { key: "meta_access_token", label: "Meta Graph Access Token", category: "meta", secret: true },
   { key: "gemini_api_key", label: "Gemini API Key", category: "ai", secret: true },
-  { key: "cdp_endpoint", label: "Antigravity Browser CDP Port", category: "worker", secret: false },
 ];
 
 export function SettingsVaultPanel({
@@ -31,8 +27,7 @@ export function SettingsVaultPanel({
   const t = getText(lang);
   const [values, setValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [discovering, setDiscovering] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [savedToast, setSavedToast] = useState(false);
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -45,7 +40,7 @@ export function SettingsVaultPanel({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setStatusMessage("");
+    setSavedToast(false);
     try {
       const updates = VAULT_FIELDS.map((f) => ({
         key: f.key,
@@ -53,44 +48,21 @@ export function SettingsVaultPanel({
         category: f.category,
         is_secret: f.secret,
       }));
-      const res = await fetch("/api/settings", {
+      await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ updates }),
       });
-      const json = (await res.json()) as { envSync?: { message: string } };
       await onRefresh();
-      setStatusMessage(
-        `Encrypted & Saved to Supabase. ${json.envSync?.message || ""}`.trim()
-      );
+      setSavedToast(true);
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleAutoDiscover() {
-    setDiscovering(true);
-    setStatusMessage("");
-    try {
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "discover_meta_assets" }),
-      });
-      if (res.ok) {
-        setStatusMessage(
-          "Queued Meta Asset Auto-Discovery! Make sure `npm run worker` is running alongside your logged-in CDP browser (port 9222)."
-        );
-        await onRefresh();
-      }
-    } finally {
-      setDiscovering(false);
-    }
-  }
-
   return (
     <div className="space-y-6">
-      <div className="pb-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+      <div className="pb-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
             {t.nav.settings}
@@ -99,23 +71,12 @@ export function SettingsVaultPanel({
             {t.modules.settingsDesc}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={discovering}
-          onClick={handleAutoDiscover}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white cursor-pointer"
-        >
-          <Sparkles className="w-4 h-4" />
-          {discovering ? "Queuing Discovery..." : "Auto-Fetch from Logged-In Browser"}
-        </button>
+        {savedToast && (
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 text-xs font-semibold">
+            <CheckCircle2 className="w-4 h-4" /> Saved to Supabase
+          </div>
+        )}
       </div>
-
-      {statusMessage && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{statusMessage}</span>
-        </div>
-      )}
 
       <form
         onSubmit={handleSave}
@@ -134,24 +95,21 @@ export function SettingsVaultPanel({
                 onChange={(e) =>
                   setValues((prev) => ({ ...prev, [field.key]: e.target.value }))
                 }
-                placeholder={field.secret ? "Enter secret (stored AES-GCM encrypted)" : ""}
+                placeholder={field.secret ? "Stored AES-GCM encrypted in Supabase" : ""}
                 className="w-full px-3 py-2 rounded-lg text-xs border border-zinc-300 dark:border-zinc-700 bg-transparent font-mono"
               />
             </div>
           ))}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
-          <span className="text-[11px] text-zinc-500">
-            Saving locally also updates <code className="font-mono">.env.local</code> automatically.
-          </span>
+        <div className="flex justify-end pt-2 border-t border-zinc-200 dark:border-zinc-800">
           <button
             type="submit"
             disabled={saving}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            {saving ? "Encrypting & Saving..." : "Save Vault Configuration"}
+            {saving ? "Saving..." : "Save Settings"}
           </button>
         </div>
       </form>

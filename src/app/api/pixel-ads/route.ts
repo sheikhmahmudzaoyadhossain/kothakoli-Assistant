@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateAdCampaignPlan } from "@/lib/ai";
 import { getSupabaseAdminClient } from "@/lib/supabase";
-import type { SyncedProduct } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,30 +14,34 @@ const STANDARD_EVENTS = [
 export async function POST(req: NextRequest) {
   const supabase = getSupabaseAdminClient();
   const body = (await req.json()) as {
-    action: "audit_pixel" | "build_campaign";
+    action: "audit_pixel" | "save_guard";
     targetUrl?: string;
-    productId?: string;
-    dailyBudgetUsd?: number;
+    guardSettings?: Record<string, boolean>;
   };
 
   if (body.action === "audit_pixel") {
     const url = body.targetUrl || "https://kothakoli.com.bd/";
     let pixelDetected = false;
-    let htmlSnippet = "";
+    const pixelIds = new Set<string>();
     const eventStatus: Record<string, boolean> = {};
 
     try {
       const res = await fetch(url, {
         headers: { "User-Agent": "Kothakoli-Pixel-Auditor/1.0" },
       });
-      htmlSnippet = await res.text();
+      const html = await res.text();
       pixelDetected =
-        htmlSnippet.includes("fbevents.js") ||
-        htmlSnippet.includes("fbq(") ||
-        htmlSnippet.includes("connect.facebook.net");
+        html.includes("fbevents.js") ||
+        html.includes("fbq(") ||
+        html.includes("connect.facebook.net");
+
+      const matches = html.matchAll(/(?:fbq\(\s*['"]init['"]\s*,\s*['"]|fbevents\.js\?id=)(\d{8,20})/gi);
+      for (const m of matches) {
+        pixelIds.add(m[1]);
+      }
 
       for (const evt of STANDARD_EVENTS) {
-        eventStatus[evt] = htmlSnippet.includes(evt);
+        eventStatus[evt] = html.includes(evt);
       }
     } catch {
       for (const evt of STANDARD_EVENTS) {
@@ -49,64 +51,45 @@ export async function POST(req: NextRequest) {
 
     const missingEvents = STANDARD_EVENTS.filter((e) => !eventStatus[e]);
 
-    await supabase.from("automation_tasks").insert({
-      task_type: "pixel_deep_inspect",
-      target_system: "pixel_audit",
-      execution_mode: "browser",
-      payload: { url, events: STANDARD_EVENTS },
-      status: "pending",
-    });
-
     await supabase.from("activity_logs").insert({
-      level: missingEvents.length === 0 ? "success" : "warning",
-      module: "pixel_ads",
-      message: `Pixel audit on ${url}: ${pixelDetected ? "Pixel script detected" : "Pixel script not found in static HTML"}; missing events: ${missingEvents.join(", ") || "None"}. Queued live browser verification.`,
-      metadata: { url, pixelDetected, eventStatus },
+      level: pixelDetected && missingEvents.length === 0 ? "success" : "warning",
+      module: "pixel_guard",
+      message: `Pixel check on ${url}: ${pixelDetected ? `Detected (${Array.from(pixelIds).join(", ") || "script active"})` : "Pixel script missing"}; missing events: ${missingEvents.join(", ") || "None"}.`,
+      metadata: { url, pixelDetected, pixelIds: Array.from(pixelIds), eventStatus },
     });
 
     return NextResponse.json({
       ok: true,
       url,
       pixelDetected,
+      pixelIds: Array.from(pixelIds),
       eventStatus,
       missingEvents,
     });
   }
 
-  if (body.action === "build_campaign") {
-    const { data: product } = body.productId
-      ? await supabase.from("synced_products").select("*").eq("id", body.productId).single()
-      : await supabase.from("synced_products").select("*").limit(1).single();
-
-    if (!product) {
-      return NextResponse.json({ error: "No product found for campaign" }, { status: 400 });
+  if (body.action === "save_guard" && body.guardSettings) {
+    for (const [k, v] of Object.entries(body.guardSettings)) {
+      await supabase.from("system_settings").upsert(
+        {
+          key: k,
+          value: v ? "true" : "false",
+          category: "traffic_guard",
+          is_secret: false,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "key" }
+      );
     }
 
-    const plan = await generateAdCampaignPlan(
-      product as SyncedProduct,
-      Number(body.dailyBudgetUsd || 10)
-    );
-
-    const { data: task } = await supabase
-      .from("automation_tasks")
-      .insert({
-        task_type: "create_paused_campaign",
-        target_system: "meta_api",
-        execution_mode: "browser",
-        payload: plan,
-        status: "pending",
-      })
-      .select()
-      .single();
-
     await supabase.from("activity_logs").insert({
-      level: "success",
-      module: "pixel_ads",
-      message: `Generated Safe PAUSED Ad Campaign "${plan.campaign_name}" ($${plan.daily_budget_usd}/day) for manual review.`,
-      metadata: { task_id: task?.id, status: "PAUSED" },
+      level: "info",
+      module: "pixel_guard",
+      message: "Updated Fake Traffic & Anti-Bot Guard configuration in Supabase.",
+      metadata: body.guardSettings,
     });
 
-    return NextResponse.json({ ok: true, plan, task });
+    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
