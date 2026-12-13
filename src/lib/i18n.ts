@@ -7,7 +7,7 @@ export const UI_TEXT = {
     nav: {
       overview: "Overview",
       websiteSync: "Website & Admin Sync",
-      landingStudio: "Landing Page Studio",
+      landingStudio: "Landing Page Importer",
       metaSuite: "Facebook & Meta Suite",
       pixelAds: "Pixel, CAPI & Ads Manager",
       taskQueue: "Task Queue & Live Logs",
@@ -34,7 +34,7 @@ export const UI_TEXT = {
     modules: {
       overviewDesc: "Real-time factory catalog, landing page, Meta suite, and worker telemetry.",
       websiteDesc: "Mirror kothakoli.com.bd catalog, auto-audit SEO/descriptions, and push fixes.",
-      landingDesc: "AI one-click landing page generator for Blocks, Products, Checkout & SEO.",
+      landingDesc: "Fetch, inspect & import kothakoli.com.bd campaign landing page URLs for Meta ads.",
       metaDesc: "Automated KothakoliArtbd page posts, first-comment links & smart inbox replies.",
       pixelDesc: "Meta Pixel event diagnostics and Safe PAUSED Ad Campaign builder.",
       queueDesc: "Live execution queue for Antigravity Browser Worker & API tasks.",
@@ -47,7 +47,7 @@ export const UI_TEXT = {
     nav: {
       overview: "ওভারভিউ",
       websiteSync: "ওয়েবসাইট ও অ্যাডমিন সিঙ্ক",
-      landingStudio: "ল্যান্ডিং পেজ স্টুডিও",
+      landingStudio: "ল্যান্ডিং পেজ ইমপোর্টার",
       metaSuite: "ফেসবুক ও মেটা স্যুইট",
       pixelAds: "পিক্সেল, CAPI ও অ্যাডস",
       taskQueue: "টাস্ক কিউ ও লাইভ লগ",
@@ -74,7 +74,7 @@ export const UI_TEXT = {
     modules: {
       overviewDesc: "লাইভ ফ্যাক্টরি ক্যাটালগ, ল্যান্ডিং পেজ, মেটা স্যুইট ও ওয়ার্কার টেলিমেট্রি।",
       websiteDesc: "kothakoli.com.bd ক্যাটালগ মিরর, অটো-অডিট এবং অ্যাডমিন প্যানেলে সরাসরি আপডেট।",
-      landingDesc: "ব্লক, প্রোডাক্ট, চেকআউট ও এসইও-সহ এক-ক্লিক এআই ল্যান্ডিং পেজ জেনারেটর।",
+      landingDesc: "মেটা অ্যাডসের জন্য kothakoli.com.bd ল্যান্ডিং পেজ URL ফেচ, ইনস্পেক্ট ও ইমপোর্ট করুন।",
       metaDesc: "KothakoliArtbd পেজ পোস্ট শিডিউলার, ফার্স্ট-কমেন্ট লিংক ও স্মার্ট ইনবক্স রিপ্লাই।",
       pixelDesc: "মেটা পিক্সেল ইভেন্ট ডায়াগনস্টিকস এবং নিরাপদ PAUSED অ্যাড ক্যাম্পেইন বিল্ডার।",
       queueDesc: "অ্যান্টিগ্র্যাভিটি ব্রাউজার ওয়ার্কার এবং এপিআই টাস্কের লাইভ কিউ ও লগ।",

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { KeyRound, Save, CheckCircle2 } from "lucide-react";
+import { KeyRound, Save, CheckCircle2, Sparkles } from "lucide-react";
 import type { Language, SystemSetting } from "@/lib/types";
 import { getText } from "@/lib/i18n";
 
@@ -31,7 +31,8 @@ export function SettingsVaultPanel({
   const t = getText(lang);
   const [values, setValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const [savedToast, setSavedToast] = useState(false);
+  const [discovering, setDiscovering] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -44,7 +45,7 @@ export function SettingsVaultPanel({
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setSavedToast(false);
+    setStatusMessage("");
     try {
       const updates = VAULT_FIELDS.map((f) => ({
         key: f.key,
@@ -52,21 +53,44 @@ export function SettingsVaultPanel({
         category: f.category,
         is_secret: f.secret,
       }));
-      await fetch("/api/settings", {
+      const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ updates }),
       });
+      const json = (await res.json()) as { envSync?: { message: string } };
       await onRefresh();
-      setSavedToast(true);
+      setStatusMessage(
+        `Encrypted & Saved to Supabase. ${json.envSync?.message || ""}`.trim()
+      );
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleAutoDiscover() {
+    setDiscovering(true);
+    setStatusMessage("");
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "discover_meta_assets" }),
+      });
+      if (res.ok) {
+        setStatusMessage(
+          "Queued Meta Asset Auto-Discovery! Make sure `npm run worker` is running alongside your logged-in CDP browser (port 9222)."
+        );
+        await onRefresh();
+      }
+    } finally {
+      setDiscovering(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="pb-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+      <div className="pb-4 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
             {t.nav.settings}
@@ -75,12 +99,23 @@ export function SettingsVaultPanel({
             {t.modules.settingsDesc}
           </p>
         </div>
-        {savedToast && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 text-xs font-semibold">
-            <CheckCircle2 className="w-4 h-4" /> Encrypted & Saved
-          </div>
-        )}
+        <button
+          type="button"
+          disabled={discovering}
+          onClick={handleAutoDiscover}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4" />
+          {discovering ? "Queuing Discovery..." : "Auto-Fetch from Logged-In Browser"}
+        </button>
       </div>
+
+      {statusMessage && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{statusMessage}</span>
+        </div>
+      )}
 
       <form
         onSubmit={handleSave}
@@ -106,7 +141,10 @@ export function SettingsVaultPanel({
           ))}
         </div>
 
-        <div className="flex justify-end pt-2 border-t border-zinc-200 dark:border-zinc-800">
+        <div className="flex items-center justify-between pt-2 border-t border-zinc-200 dark:border-zinc-800">
+          <span className="text-[11px] text-zinc-500">
+            Saving locally also updates <code className="font-mono">.env.local</code> automatically.
+          </span>
           <button
             type="submit"
             disabled={saving}
