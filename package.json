@@ -1,19 +1,27 @@
 {
-  "name": "kothakoli-assistant-seed",
+  "name": "kothakoli-assistant",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:cf": "opennextjs-cloudflare build",
+    "deploy:cf": "opennextjs-cloudflare deploy",
+    "worker": "tsx worker/browser-agent.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "dotenv": "^18.0.10",
+    "lucide-react": "^1.91.0",
     "next": "16.5.1",
+    "playwright-core": "^1.66.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -21,6 +29,8 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "wrangler": "^4.173.1"
   }
 }

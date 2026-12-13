@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# kothakoli-Assistant
 
-## Getting Started
+**kothakoli-Assistant** is a full-stack e-commerce, landing page, and Meta automation control center built for **Kothakoli** (`https://kothakoli.com.bd/`) — an in-house manufacturer of **Wall Frames, Wall Clocks, Banners, and Festoons**.
 
-First, run the development server:
+---
 
+## Architecture
+
+1. **Cloudflare Workers / Pages Dashboard (`src/*`)**
+   - Next.js App Router + TypeScript + Tailwind CSS + `@opennextjs/cloudflare`
+   - Executive **AutoMode** UI with Dark/Light theme, Bangla/English (`BN / EN`) toggle, and per-module `AUTO` / `MANUAL` autonomy controls.
+   - 100% Cloudflare Workers-compatible (uses Web Crypto API AES-GCM for Vault encryption and standard `fetch` for Gemini & Meta Graph APIs).
+2. **Supabase PostgreSQL (`supabase/schema.sql`)**
+   - 6 tables: `system_settings`, `synced_products`, `landing_pages`, `social_posts`, `automation_tasks`, `activity_logs`.
+3. **Antigravity Local Browser Bridge (`worker/browser-agent.ts`)**
+   - Standalone `playwright-core` worker connecting over Chrome DevTools Protocol (`http://localhost:9222`) to your already-authenticated Antigravity Chrome/Chromium session.
+
+---
+
+## Setup & Running Locally
+
+### 1. Apply Supabase Schema
+Open the **Supabase SQL Editor** for project `dgszvegpqsugrjahxfij` and run `supabase/schema.sql` (idempotent).
+
+### 2. Start the Dashboard
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Start Antigravity Browser with CDP + Run Worker
+Launch Chrome/Chromium with remote debugging enabled on port `9222` (signed into `kothakoli.com.bd/admin` and `business.facebook.com`):
+```bash
+# Windows (Chrome / Chromium)
+chrome.exe --remote-debugging-port=9222
+```
+Then start the local worker:
+```bash
+npm run worker
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Cloudflare Deployment (`@opennextjs/cloudflare`)
 
-## Learn More
+```bash
+npm run build:cf
+npm run deploy:cf
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Required Cloudflare Workers/Pages environment variables:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GEMINI_API_KEY`
+- `ENCRYPTION_SECRET`
